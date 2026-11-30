@@ -90,4 +90,17 @@ La aplicación maneja cuatro estados asíncronos bien diferenciados para la cons
 4. **Error (`errorMessage != null`)**:
    - Ocurre cuando la petición falla por falta de internet, timeout o error de servidor. Se limpia la lista anterior, se presenta el mensaje *"No se pudieron cargar las tareas."* y el botón *"Reintentar"*.
    - *Cómo provocarlo:* Desactivar la conexión a internet en el dispositivo o emulador y presionar actualizar.
-   - *Recuperación:* Al reanudar la conexión y pulsar *"Reintentar"*, el ViewModel ejecuta nuevamente `loadTasks()` y recupera las tareas sin reiniciar la aplicación.
+   - **Recuperación:** Al reanudar la conexión y pulsar *"Reintentar"*, el ViewModel ejecuta nuevamente `loadTasks()` y recupera las tareas sin reiniciar la aplicación.
+
+## Operaciones CRUD y persistencia simulada
+
+TaskFlow implementa el ciclo completo de operaciones HTTP contra `https://jsonplaceholder.typicode.com`:
+
+- **Listar (`GET /todos?userId=1`)**: consulta las tareas del usuario de prueba.
+- **Crear (`POST /todos`)**: envía `title`, `completed` (`false`) y `userId` desde el formulario *"Nueva tarea"*. Los campos `description` y `priority` se conservan localmente en el estado de la aplicación porque la API de práctica no los almacena.
+- **Editar (`PATCH /todos/:id`)**: actualiza el título (y estado) de una tarea desde la pantalla de detalle tras confirmar en el diálogo *"Editar título"*.
+- **Eliminar (`DELETE /todos/:id`)**: solicita confirmación mediante un diálogo antes de eliminar la tarea del servidor y del listado local.
+
+### Nota sobre JSONPlaceholder (persistencia simulada)
+
+JSONPlaceholder es una API REST de práctica que **simula las operaciones de escritura** (`POST`, `PATCH` y `DELETE`). Aunque responde con códigos HTTP exitosos (`201`/`200`) y devuelve la representación esperada —lo que permite actualizar la lista en memoria y confirmar cada operación mediante un `SnackBar`—, **los cambios no se persisten realmente en el servidor**. Al recargar manualmente la lista o reiniciar la aplicación, una nueva petición `GET /todos?userId=1` vuelve a cargar los datos originales.
