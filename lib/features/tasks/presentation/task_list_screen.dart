@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/task_failure.dart';
 import 'task_form_screen.dart';
 import 'tasks_view_model.dart';
 
@@ -18,38 +19,59 @@ class TaskListScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Actualizar tareas',
-            onPressed: viewModel.isLoading
+            onPressed: viewModel.isLoading || viewModel.isSaving
                 ? null
                 : () => context.read<TasksViewModel>().loadTasks(),
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
-      body: _buildBody(context, viewModel),
+      body: Column(
+        children: [
+          if (viewModel.isSaving) const LinearProgressIndicator(),
+          Expanded(child: _buildBody(context, viewModel)),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final draft = await context.push<TaskDraft>('/new');
-          if (!context.mounted || draft == null) return;
-          try {
-            await context.read<TasksViewModel>().createTask(
-              draft.title,
-              draft.description,
-              draft.priority,
-            );
-            if (context.mounted) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('Tarea creada')));
-            }
-          } catch (_) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('No se pudo crear la tarea')),
-              );
-            }
-          }
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Nueva tarea'),
+        onPressed: viewModel.isSaving
+            ? null
+            : () async {
+                final draft = await context.push<TaskDraft>('/new');
+                if (!context.mounted || draft == null) return;
+                try {
+                  await context.read<TasksViewModel>().createTask(
+                    draft.title,
+                    draft.description,
+                    draft.priority,
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Tarea creada')),
+                    );
+                  }
+                } on TaskFailure catch (failure) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(failure.message)));
+                  }
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('No se pudo crear la tarea.'),
+                      ),
+                    );
+                  }
+                }
+              },
+        icon: viewModel.isSaving
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.add),
+        label: Text(viewModel.isSaving ? 'Guardando...' : 'Nueva tarea'),
       ),
     );
   }
@@ -60,16 +82,30 @@ class TaskListScreen extends StatelessWidget {
     }
     if (viewModel.errorMessage != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(viewModel.errorMessage!),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => context.read<TasksViewModel>().loadTasks(),
-              child: const Text('Reintentar'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.error_outline,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                viewModel.errorMessage!,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: () => context.read<TasksViewModel>().loadTasks(),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar'),
+              ),
+            ],
+          ),
         ),
       );
     }

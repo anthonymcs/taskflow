@@ -1,3 +1,6 @@
+import 'package:dio/dio.dart';
+
+import '../../../core/task_failure.dart';
 import '../domain/task.dart';
 import 'task_api_service.dart';
 import 'task_repository.dart';
@@ -8,10 +11,32 @@ class RemoteTaskRepository implements TaskRepository {
   final TaskApiService _apiService;
   List<Task> _tasks = [];
 
+  Future<T> _run<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout) {
+        throw const TaskFailure('El servidor tardó demasiado.');
+      }
+      if (error.response?.statusCode != null) {
+        throw TaskFailure(
+          'La API respondió con HTTP ${error.response!.statusCode}.',
+        );
+      }
+      throw const TaskFailure('Revisa tu conexión a internet.');
+    } on FormatException {
+      throw const TaskFailure('La API devolvió datos inesperados.');
+    }
+  }
+
   @override
-  Future<List<Task>> getTasks() async {
-    _tasks = await _apiService.getTasks();
-    return List.unmodifiable(_tasks);
+  Future<List<Task>> getTasks() {
+    return _run(() async {
+      _tasks = await _apiService.getTasks();
+      return List.unmodifiable(_tasks);
+    });
   }
 
   @override
@@ -22,33 +47,35 @@ class RemoteTaskRepository implements TaskRepository {
   }
 
   @override
-  Future<Task> createTask(
-    String title,
-    String description,
-    String priority,
-  ) async {
-    final response = await _apiService.createTask(title);
-    final task = Task(
-      id: response.id,
-      title: title,
-      description: description,
-      priority: priority,
-      isCompleted: false,
-      userId: response.userId,
-    );
-    _tasks = [..._tasks, task];
-    return task;
+  Future<Task> createTask(String title, String description, String priority) {
+    return _run(() async {
+      final response = await _apiService.createTask(title);
+      final task = Task(
+        id: response.id,
+        title: title,
+        description: description,
+        priority: priority,
+        isCompleted: false,
+        userId: response.userId,
+      );
+      _tasks = [..._tasks, task];
+      return task;
+    });
   }
 
   @override
-  Future<void> updateTask(Task task) async {
-    await _apiService.updateTask(task);
-    save(task);
+  Future<void> updateTask(Task task) {
+    return _run(() async {
+      await _apiService.updateTask(task);
+      save(task);
+    });
   }
 
   @override
-  Future<void> deleteTask(int id) async {
-    await _apiService.deleteTask(id);
-    _tasks = _tasks.where((task) => task.id != id).toList();
+  Future<void> deleteTask(int id) {
+    return _run(() async {
+      await _apiService.deleteTask(id);
+      _tasks = _tasks.where((task) => task.id != id).toList();
+    });
   }
 }

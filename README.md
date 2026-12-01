@@ -104,3 +104,14 @@ TaskFlow implementa el ciclo completo de operaciones HTTP contra `https://jsonpl
 ### Nota sobre JSONPlaceholder (persistencia simulada)
 
 JSONPlaceholder es una API REST de práctica que **simula las operaciones de escritura** (`POST`, `PATCH` y `DELETE`). Aunque responde con códigos HTTP exitosos (`201`/`200`) y devuelve la representación esperada —lo que permite actualizar la lista en memoria y confirmar cada operación mediante un `SnackBar`—, **los cambios no se persisten realmente en el servidor**. Al recargar manualmente la lista o reiniciar la aplicación, una nueva petición `GET /todos?userId=1` vuelve a cargar los datos originales.
+
+## Manejo de errores y resiliencia
+
+TaskFlow traduce los errores técnicos en mensajes comprensibles mediante la excepción de dominio `TaskFailure` (`lib/core/task_failure.dart`):
+
+- **Tiempo de espera agotado (`connectionTimeout` / `sendTimeout` / `receiveTimeout`)**: `"El servidor tardó demasiado."`
+- **Respuesta HTTP de error (4xx / 5xx)**: `"La API respondió con HTTP <código>."`
+- **Sin conexión o error de red**: `"Revisa tu conexión a internet."`
+- **Formato JSON inesperado (`FormatException`)**: `"La API devolvió datos inesperados."`
+- **Control de envíos duplicados (`isSaving`)**: durante operaciones `POST`, `PATCH` y `DELETE` se deshabilitan los botones de guardado/acción y se rehabilitan siempre en `finally`, evitando peticiones duplicadas o pantallas bloqueadas.
+- **Recuperación**: la pantalla de error incluye icono, mensaje descriptivo y botón **Reintentar** para recuperar el listado sin reiniciar la app; las operaciones idempotentes (`PATCH` y `DELETE`) también ofrecen reintento desde el `SnackBar`.
