@@ -115,3 +115,18 @@ TaskFlow traduce los errores técnicos en mensajes comprensibles mediante la exc
 - **Formato JSON inesperado (`FormatException`)**: `"La API devolvió datos inesperados."`
 - **Control de envíos duplicados (`isSaving`)**: durante operaciones `POST`, `PATCH` y `DELETE` se deshabilitan los botones de guardado/acción y se rehabilitan siempre en `finally`, evitando peticiones duplicadas o pantallas bloqueadas.
 - **Recuperación**: la pantalla de error incluye icono, mensaje descriptivo y botón **Reintentar** para recuperar el listado sin reiniciar la app; las operaciones idempotentes (`PATCH` y `DELETE`) también ofrecen reintento desde el `SnackBar`.
+
+## Pruebas automatizadas
+
+Las pruebas de TaskFlow se ejecutan localmente sin depender de internet gracias a un repositorio en memoria (`test/fake_task_repository.dart`):
+
+- **`test/task_model_test.dart`**: valida `Task.fromJson()`, valores por defecto para campos ausentes, `toJson()` y `copyWith()`.
+- **`test/tasks_view_model_test.dart`**: comprueba estado vacío, carga exitosa, manejo de `TaskFailure` y operaciones CRUD con control de `isSaving`.
+- **`test/task_widgets_test.dart`**: verifica validación del formulario (título vacío y corto) y los estados de la lista (vacío, indicador de carga y pantalla de error con botón **Reintentar**).
+- **`test/widget_test.dart`**: comprueba el montaje inicial de `TaskFlowApp` con `LocalTaskRepository`.
+
+Para ejecutar todas las pruebas:
+
+```bash
+flutter test
+```
