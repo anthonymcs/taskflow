@@ -130,3 +130,11 @@ Para ejecutar todas las pruebas:
 ```bash
 flutter test
 ```
+
+## Preferencias locales y persistencia ligera
+
+TaskFlow utiliza el paquete `shared_preferences` mediante `SharedPreferencesAsync` (`lib/core/user_preferences.dart`) para recordar el nombre mostrado al usuario entre reinicios de la aplicación:
+
+- **Clave almacenada**: `user_name` (valor inicial por defecto: `'Estudiante'`).
+- **Pantalla de configuración (`/settings`)**: `lib/core/settings_screen.dart` permite editar y guardar el nombre de forma asíncrona, reflejándolo también en el encabezado de la lista de tareas (`Hola, <nombre>`).
+- **Alcance y seguridad**: este dato es únicamente una **preferencia local no sensible y no representa una sesión autenticada**. JSONPlaceholder no requiere autenticación, por lo que no se almacenan contraseñas ni tokens en `shared_preferences` (en una API real, los tokens de sesión deben guardarse en almacenamiento seguro).

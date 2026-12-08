@@ -3,11 +3,39 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/task_failure.dart';
+import '../../../core/user_preferences.dart';
 import 'task_form_screen.dart';
 import 'tasks_view_model.dart';
 
-class TaskListScreen extends StatelessWidget {
-  const TaskListScreen({super.key});
+class TaskListScreen extends StatefulWidget {
+  const TaskListScreen({super.key, this.preferences});
+
+  final UserPreferences? preferences;
+
+  @override
+  State<TaskListScreen> createState() => _TaskListScreenState();
+}
+
+class _TaskListScreenState extends State<TaskListScreen> {
+  String _userName = 'Estudiante';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserName();
+  }
+
+  Future<void> _loadUserName() async {
+    final preferences = widget.preferences;
+    if (preferences == null) return;
+    try {
+      final name = await preferences.readName();
+      if (!mounted) return;
+      setState(() => _userName = name);
+    } catch (_) {
+      // Mantiene el valor por defecto si el plugin no está disponible (p. ej. en pruebas).
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,11 +52,34 @@ class TaskListScreen extends StatelessWidget {
                 : () => context.read<TasksViewModel>().loadTasks(),
             icon: const Icon(Icons.refresh),
           ),
+          IconButton(
+            tooltip: 'Configuración',
+            onPressed: () async {
+              await context.push('/settings');
+              if (mounted) {
+                await _loadUserName();
+              }
+            },
+            icon: const Icon(Icons.settings),
+          ),
         ],
       ),
       body: Column(
         children: [
           if (viewModel.isSaving) const LinearProgressIndicator(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                const Icon(Icons.person_outline, size: 18),
+                const SizedBox(width: 8),
+                Text(
+                  'Hola, $_userName',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ],
+            ),
+          ),
           Expanded(child: _buildBody(context, viewModel)),
         ],
       ),
