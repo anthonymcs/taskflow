@@ -88,4 +88,54 @@ void main() {
     expect(find.text('Revisa tu conexión a internet.'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
   });
+
+  testWidgets('lista filtra por texto, estado y limpia filtros', (
+    tester,
+  ) async {
+    final model = TasksViewModel(
+      FakeTaskRepository(const [
+        Task(
+          id: 1,
+          title: 'Preparar demo',
+          description: 'Revisar flujo completo',
+          priority: 'Alta',
+          isCompleted: false,
+          userId: 1,
+        ),
+        Task(
+          id: 2,
+          title: 'Demo terminada',
+          description: 'Ya completada',
+          priority: 'Media',
+          isCompleted: true,
+          userId: 1,
+        ),
+      ]),
+    );
+    await model.loadTasks();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<TasksViewModel>.value(
+        value: model,
+        child: const MaterialApp(home: TaskListScreen()),
+      ),
+    );
+
+    expect(find.text('Preparar demo'), findsOneWidget);
+    expect(find.text('Demo terminada'), findsOneWidget);
+
+    await tester.tap(find.text('Solo pendientes'));
+    await tester.pump();
+    expect(find.text('Preparar demo'), findsOneWidget);
+    expect(find.text('Demo terminada'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'no-existe');
+    await tester.pump();
+    expect(find.text('No hay resultados para estos filtros.'), findsOneWidget);
+
+    await tester.tap(find.text('Limpiar filtros'));
+    await tester.pump();
+    expect(find.text('Preparar demo'), findsOneWidget);
+    expect(find.text('Demo terminada'), findsOneWidget);
+  });
 }

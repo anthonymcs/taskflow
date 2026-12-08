@@ -138,3 +138,12 @@ TaskFlow utiliza el paquete `shared_preferences` mediante `SharedPreferencesAsyn
 - **Clave almacenada**: `user_name` (valor inicial por defecto: `'Estudiante'`).
 - **Pantalla de configuración (`/settings`)**: `lib/core/settings_screen.dart` permite editar y guardar el nombre de forma asíncrona, reflejándolo también en el encabezado de la lista de tareas (`Hola, <nombre>`).
 - **Alcance y seguridad**: este dato es únicamente una **preferencia local no sensible y no representa una sesión autenticada**. JSONPlaceholder no requiere autenticación, por lo que no se almacenan contraseñas ni tokens en `shared_preferences` (en una API real, los tokens de sesión deben guardarse en almacenamiento seguro).
+
+## Búsqueda, filtros y accesibilidad
+
+TaskFlow calcula la lista visible (`TasksViewModel.visibleTasks`) sin modificar la colección original (`tasks`) obtenida del repositorio:
+
+- **Búsqueda por título**: filtra sin distinguir mayúsculas ni minúsculas desde `TaskSearchControls` (`lib/features/tasks/presentation/task_search_controls.dart`) conservando el foco mediante `TextEditingController`.
+- **Filtro de estado**: el interruptor **Solo pendientes** se combina con el texto de búsqueda.
+- **Sin coincidencias y recuperación**: cuando los filtros no arrojan resultados se muestra `"No hay resultados para estos filtros."` (diferenciado del estado vacío remoto) y el botón **Limpiar filtros** restablece el texto, el interruptor y la lista completa.
+- **Accesibilidad básica**: todos los botones de icono incluyen `tooltip` (`Actualizar tareas`, `Configuración`, `Borrar búsqueda`, `Crear nueva tarea`), los iconos de estado incluyen `semanticLabel` y el estado se comunica con texto e icono sin depender únicamente del color.
