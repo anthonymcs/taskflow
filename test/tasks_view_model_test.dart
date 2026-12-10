@@ -120,53 +120,56 @@ void main() {
     },
   );
 
-  test('filtra por título sin distinguir mayúsculas, estado y limpia filtros', () async {
-    final model = TasksViewModel(
-      FakeTaskRepository(const [
-        Task(
-          id: 1,
-          title: 'Estudiar Flutter',
-          description: 'Repasar widgets',
-          priority: 'Alta',
-          isCompleted: false,
-          userId: 1,
-        ),
-        Task(
-          id: 2,
-          title: 'Entregar Flutter demo',
-          description: 'Subir a GitHub',
-          priority: 'Media',
-          isCompleted: true,
-          userId: 1,
-        ),
-        Task(
-          id: 3,
-          title: 'Leer documentación',
-          description: 'Revisar pruebas',
-          priority: 'Baja',
-          isCompleted: false,
-          userId: 1,
-        ),
-      ]),
-    );
+  test(
+    'filtra por título sin distinguir mayúsculas, estado y limpia filtros',
+    () async {
+      final model = TasksViewModel(
+        FakeTaskRepository(const [
+          Task(
+            id: 1,
+            title: 'Estudiar Flutter',
+            description: 'Repasar widgets',
+            priority: 'Alta',
+            isCompleted: false,
+            userId: 1,
+          ),
+          Task(
+            id: 2,
+            title: 'Entregar Flutter demo',
+            description: 'Subir a GitHub',
+            priority: 'Media',
+            isCompleted: true,
+            userId: 1,
+          ),
+          Task(
+            id: 3,
+            title: 'Leer documentación',
+            description: 'Revisar pruebas',
+            priority: 'Baja',
+            isCompleted: false,
+            userId: 1,
+          ),
+        ]),
+      );
 
-    await model.loadTasks();
-    expect(model.visibleTasks, hasLength(3));
+      await model.loadTasks();
+      expect(model.visibleTasks, hasLength(3));
 
-    model.setQuery('FLUTTER');
-    expect(model.visibleTasks, hasLength(2));
+      model.setQuery('FLUTTER');
+      expect(model.visibleTasks, hasLength(2));
 
-    model.setOnlyPending(true);
-    expect(model.visibleTasks, hasLength(1));
-    expect(model.visibleTasks.first.id, 1);
+      model.setOnlyPending(true);
+      expect(model.visibleTasks, hasLength(1));
+      expect(model.visibleTasks.first.id, 1);
 
-    model.setQuery('inexistente');
-    expect(model.visibleTasks, isEmpty);
-    expect(model.tasks, hasLength(3));
+      model.setQuery('inexistente');
+      expect(model.visibleTasks, isEmpty);
+      expect(model.tasks, hasLength(3));
 
-    model.clearFilters();
-    expect(model.query, isEmpty);
-    expect(model.onlyPending, isFalse);
-    expect(model.visibleTasks, hasLength(3));
-  });
+      model.clearFilters();
+      expect(model.query, isEmpty);
+      expect(model.onlyPending, isFalse);
+      expect(model.visibleTasks, hasLength(3));
+    },
+  );
 }

@@ -11,6 +11,36 @@ class TaskDetailScreen extends StatelessWidget {
 
   final int? taskId;
 
+  Future<void> _showEditTitleDialog(BuildContext context, Task task) async {
+    final controller = TextEditingController(text: task.title);
+    final newTitle = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Editar título'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(labelText: 'Título'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!context.mounted || newTitle == null || newTitle.length < 3) {
+      return;
+    }
+    await _updateTitle(context, task, newTitle);
+  }
+
   Future<void> _updateTitle(
     BuildContext context,
     Task task,
@@ -43,6 +73,28 @@ class TaskDetailScreen extends StatelessWidget {
         );
       }
     }
+  }
+
+  Future<void> _confirmAndDelete(BuildContext context, Task task) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar tarea'),
+        content: Text('¿Eliminar ${task.title}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await _deleteTask(context, task.id);
   }
 
   Future<void> _deleteTask(BuildContext context, int id) async {
@@ -124,44 +176,7 @@ class TaskDetailScreen extends StatelessWidget {
                       ElevatedButton(
                         onPressed: isSaving
                             ? null
-                            : () async {
-                                final controller = TextEditingController(
-                                  text: task.title,
-                                );
-                                final newTitle = await showDialog<String>(
-                                  context: context,
-                                  builder: (dialogContext) => AlertDialog(
-                                    title: const Text('Editar título'),
-                                    content: TextField(
-                                      controller: controller,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Título',
-                                      ),
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(dialogContext),
-                                        child: const Text('Cancelar'),
-                                      ),
-                                      FilledButton(
-                                        onPressed: () => Navigator.pop(
-                                          dialogContext,
-                                          controller.text.trim(),
-                                        ),
-                                        child: const Text('Guardar'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                controller.dispose();
-                                if (!context.mounted ||
-                                    newTitle == null ||
-                                    newTitle.length < 3) {
-                                  return;
-                                }
-                                await _updateTitle(context, task, newTitle);
-                              },
+                            : () => _showEditTitleDialog(context, task),
                         child: Text(
                           isSaving ? 'Guardando...' : 'Editar título',
                         ),
@@ -173,31 +188,7 @@ class TaskDetailScreen extends StatelessWidget {
                         ),
                         onPressed: isSaving
                             ? null
-                            : () async {
-                                final confirmed = await showDialog<bool>(
-                                  context: context,
-                                  builder: (dialogContext) => AlertDialog(
-                                    title: const Text('Eliminar tarea'),
-                                    content: Text('¿Eliminar ${task.title}?'),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(dialogContext, false),
-                                        child: const Text('Cancelar'),
-                                      ),
-                                      FilledButton(
-                                        onPressed: () =>
-                                            Navigator.pop(dialogContext, true),
-                                        child: const Text('Eliminar'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (confirmed != true || !context.mounted) {
-                                  return;
-                                }
-                                await _deleteTask(context, task.id);
-                              },
+                            : () => _confirmAndDelete(context, task),
                         child: const Text('Eliminar tarea'),
                       ),
                     ],

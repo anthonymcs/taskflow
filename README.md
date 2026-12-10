@@ -1,25 +1,99 @@
-# taskflow
+# TaskFlow
 
-A new Flutter project.
+Aplicación Flutter de gestión de tareas académicas organizada con arquitectura **MVVM**, navegación declarativa (`go_router`), gestión de estado (`provider`), consumo de API REST (`dio`) y persistencia ligera de preferencias (`shared_preferences`).
 
-## Getting Started
+## TaskFlow
 
-This project is a starting point for a Flutter application.
+- **Problema:** Necesito organizar actividades académicas y saber cuáles faltan por completar.
+- **Usuario objetivo:** Estudiante que planifica entregas semanales.
+- **Funcionalidades principales:**
+  - Listado remoto de tareas con estados de carga, éxito, vacío y error recuperable.
+  - Navegación a pantalla de detalle (`/task/:id`) con control seguro para identificadores inexistentes.
+  - Creación de nuevas tareas mediante formulario validado (`/new`) con prioridad y fecha límite opcional.
+  - Ciclo CRUD completo contra API REST (`GET`, `POST`, `PATCH`, `DELETE`) con confirmación antes de eliminar y protección contra envíos duplicados (`isSaving`).
+  - Búsqueda por título insensible a mayúsculas, filtro **Solo pendientes**, estado sin coincidencias y botón **Limpiar filtros**.
+  - Preferencia local del nombre de usuario en `/settings` persistida entre reinicios.
 
-A few resources to get you started if this is your first Flutter project:
+## Requisitos
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- **Flutter SDK** compatible con Dart `^3.13.7` (probado con Flutter 3.50.1 / Dart 3.14.0).
+- **Git** para clonar el repositorio.
+- Un dispositivo de destino:
+  - **Android:** Android SDK + emulador o dispositivo físico con depuración USB.
+  - **Web:** Microsoft Edge o Google Chrome.
+  - **Windows desktop:** Modo de desarrollador habilitado en Windows (`start ms-settings:developers`) si se compila con plugins nativos.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Instalación
 
-## Alcance de TaskFlow
+```bash
+git clone https://github.com/anthonymcs/taskflow.git
+cd taskflow
+flutter pub get
+flutter run
+```
 
-Problema: necesito organizar actividades académicas y saber cuáles faltan.
-Usuario objetivo: estudiante que planifica entregas semanales.
+Para ejecutar en navegador web:
+
+```bash
+flutter run -d edge
+# o fijando puerto para comprobar persistencia de shared_preferences en web:
+flutter run -d edge --web-port=8080
+```
+
+## Arquitectura
+
+TaskFlow sigue el patrón **MVVM** organizado por funcionalidad (`features/tasks`) y recursos compartidos (`app`, `core`):
+
+```text
+View (Screens / Widgets)
+  └── escucha estado y envía acciones
+ViewModel (TasksViewModel · ChangeNotifier / Provider)
+  └── solicita datos y coordina estados (isLoading, isSaving, errorMessage, filtros)
+Repository (TaskRepository → RemoteTaskRepository / LocalTaskRepository)
+  └── traduce errores técnicos (DioException / FormatException) a TaskFailure
+Service (TaskApiService · Dio)
+  └── ejecuta peticiones HTTP GET / POST / PATCH / DELETE
+API REST (https://jsonplaceholder.typicode.com)
+```
+
+### Estructura de archivos
+
+```text
+lib/
+├── main.dart                                  # Inyección de RemoteTaskRepository y TasksViewModel con Provider
+├── app/
+│   └── taskflow_app.dart                      # MaterialApp.router y rutas GoRouter (/, /new, /task/:id, /settings)
+├── core/
+│   ├── app_theme.dart                         # ThemeData centralizado (ColorScheme.fromSeed)
+│   ├── task_failure.dart                      # Excepción de dominio con mensajes comprensibles para la UI
+│   ├── user_preferences.dart                  # Lectura/escritura asíncrona en SharedPreferencesAsync (user_name)
+│   └── settings_screen.dart                   # Pantalla de configuración para guardar el nombre local
+└── features/tasks/
+    ├── domain/
+    │   └── task.dart                          # Modelo Task (fromJson, toJson, copyWith)
+    ├── data/
+    │   ├── task_repository.dart               # Contrato abstracto TaskRepository
+    │   ├── remote_task_repository.dart        # Repositorio remoto + traducción de errores a TaskFailure
+    │   ├── local_task_repository.dart         # Repositorio en memoria para pruebas locales
+    │   └── task_api_service.dart              # Cliente Dio contra JSONPlaceholder
+    └── presentation/
+        ├── tasks_view_model.dart              # Estado de lista, CRUD, isLoading, isSaving, búsqueda y filtros
+        ├── task_list_screen.dart              # Listado principal, saludo, estados asíncronos y botón Nueva tarea
+        ├── task_search_controls.dart          # Barra de búsqueda, switch Solo pendientes y Limpiar filtros
+        ├── task_detail_screen.dart            # Detalle de tarea, cambio de estado, editar título y eliminar
+        └── task_form_screen.dart              # Formulario validado con título, descripción, prioridad y fecha opcional
+```
+
+### Rutas declaradas (`GoRouter`)
+
+| Ruta | Pantalla | Propósito |
+| --- | --- | --- |
+| `/` | `TaskListScreen` | Listado remoto, búsqueda, filtros y acceso a crear/configuración. |
+| `/new` | `TaskFormScreen` | Formulario validado para crear una tarea (`TaskDraft`). |
+| `/task/:id` | `TaskDetailScreen` | Detalle de la tarea, cambio de estado, edición (`PATCH`) y eliminación (`DELETE`). |
+| `/settings` | `SettingsScreen` | Configuración de la preferencia local `user_name`. |
+
+## Alcance, historias de usuario y modelo de datos
 
 ### Historias de usuario y criterios de aceptación
 
@@ -34,116 +108,98 @@ Usuario objetivo: estudiante que planifica entregas semanales.
 5. Como estudiante, quiero eliminar una tarea terminada para limpiar la lista.
    Criterio: después de confirmar, la tarea desaparece de la lista.
 
-### Modelo de datos
+### Modelo de datos (`Task`)
 
-Task: id (entero único), title (texto), description (texto), priority (Alta, Media o Baja), isCompleted (verdadero/falso), userId (entero que identifica al usuario de prueba).
-
-### Pantallas previstas
-
-- Lista: tarjetas de tareas y acción para crear.
-- Detalle: información completa y futuras acciones de editar o eliminar.
-- Formulario: campos de título, descripción y prioridad.
+- `id` (`int`): identificador único.
+- `title` (`String`): título de la tarea.
+- `description` (`String`): descripción detallada (valor por defecto `'Sin descripción (API)'` cuando proviene de la API).
+- `priority` (`String`): `'Alta'`, `'Media'` o `'Baja'` (valor por defecto `'Sin prioridad (API)'` cuando proviene de la API).
+- `isCompleted` (`bool`): estado de finalización (mapeado desde `completed` en JSON).
+- `userId` (`int`): identificador del usuario de prueba (`1`).
 
 ### Requisitos no funcionales
 
-- La navegación debe tener textos comprensibles.
-- Un id inexistente debe mostrar un mensaje en vez de cerrar la app.
+- La navegación cuenta con textos comprensibles y etiquetas accesibles (`tooltip`, `semanticLabel`).
+- Un `id` inexistente en `/task/:id` muestra el mensaje *"No se encontró esta tarea."* en vez de cerrar la aplicación.
 
-### Contrato de API que necesitaremos
-
-- GET /tasks: listar tareas
-- GET /tasks/:id: consultar detalle
-- POST /tasks: crear tarea
-- PATCH /tasks/:id: actualizar tarea
-- DELETE /tasks/:id: eliminar tarea
-
-La API concreta se elegirá después. Estas rutas son requisitos, no direcciones de un servidor ya conectado.
-
-## API de tareas
+## API y limitaciones
 
 - **URL base:** `https://jsonplaceholder.typicode.com`
-- **Endpoint consultado:** `GET /todos`
-- **Parámetro de filtro:** `userId=1` (consulta las tareas asignadas al usuario 1 para delimitar los resultados de prueba).
-- **Campos recibidos de la API:**
-  - `userId` (int): Identificador del usuario.
-  - `id` (int): Identificador único de la tarea.
-  - `title` (String): Título o descripción corta de la tarea.
-  - `completed` (bool): Estado de finalización remoto (mapeado a `isCompleted`).
-- **Valores completados por defecto en TaskFlow:**
-  - `description`: `'Sin descripción (API)'` (la API externa no incluye campo de descripción detallada).
-  - `priority`: `'Sin prioridad (API)'` (la API externa no incluye clasificación de prioridad).
-- **Comportamiento de persistencia:** El cambio de estado mediante el botón de la interfaz es local y temporal en memoria; al reiniciar la aplicación los datos se vuelven a solicitar a la API remota.
+- **Endpoints utilizados:**
+  - `GET /todos?userId=1` — listar las tareas del usuario de prueba.
+  - `POST /todos` — crear una tarea enviando `title`, `completed` (`false`) y `userId`.
+  - `PATCH /todos/:id` — actualizar `title` y `completed`.
+  - `DELETE /todos/:id` — eliminar una tarea tras confirmación del usuario.
+- **Campos JSON recibidos:** `userId` (`int`), `id` (`int`), `title` (`String`) y `completed` (`bool`).
+- **Valores completados localmente:** `description` (`'Sin descripción (API)'`) y `priority` (`'Sin prioridad (API)'`), ya que la API de práctica no incluye estos campos.
 
-## Estados asíncronos en TaskFlow
+### Limitaciones conocidas
 
-La aplicación maneja cuatro estados asíncronos bien diferenciados para la consulta remota:
+1. **Persistencia simulada en JSONPlaceholder:** JSONPlaceholder **simula las operaciones de escritura** (`POST`, `PATCH` y `DELETE`). Aunque responde con códigos HTTP exitosos (`201`/`200`) y TaskFlow refleja el cambio inmediatamente en memoria y mediante `SnackBar`, **los cambios no se persisten en el servidor**. Al recargar manualmente o reiniciar la app, una nueva consulta `GET /todos?userId=1` trae nuevamente los datos originales.
+2. **Preferencia local sin autenticación:** `shared_preferences` (`user_name`) guarda únicamente una **preferencia local no sensible y no representa una sesión autenticada**. No se guardan contraseñas ni tokens en texto plano.
+3. **Cambio de estado (`toggleCompleted`):** actualiza el estado localmente en el repositorio y en la interfaz hasta la próxima recarga remota.
 
-1. **Carga (`isLoading = true`)**:
-   - Mientras la petición HTTP hacia `/todos` está en curso, se muestra un indicador visual central (`CircularProgressIndicator`) y se bloquea el botón de recargar en el AppBar para evitar peticiones redundantes.
-   - *Cómo provocarlo:* Se produce automáticamente al iniciar la app o al pulsar el botón de actualizar con una conexión lenta o simulada.
-2. **Éxito (tareas disponibles)**:
-   - Al completarse la petición con código HTTP 200 y una lista con datos, se renderizan las tarjetas correspondientes con su título, prioridad y estado.
-   - *Cómo provocarlo:* Iniciar la aplicación con conectividad normal a internet y `userId = 1`.
-3. **Vacío (`isEmpty = true`)**:
-   - La petición responde exitosamente (HTTP 200), pero la lista devuelta no contiene tareas (`_tasks.isEmpty`). Se muestra el mensaje *"Todavía no hay tareas para mostrar."* y un botón *"Actualizar"*.
-   - *Cómo provocarlo:* Configurar temporalmente `userId = 9999` (o un usuario sin tareas) en `TaskApiService`.
-4. **Error (`errorMessage != null`)**:
-   - Ocurre cuando la petición falla por falta de internet, timeout o error de servidor. Se limpia la lista anterior, se presenta el mensaje *"No se pudieron cargar las tareas."* y el botón *"Reintentar"*.
-   - *Cómo provocarlo:* Desactivar la conexión a internet en el dispositivo o emulador y presionar actualizar.
-   - **Recuperación:** Al reanudar la conexión y pulsar *"Reintentar"*, el ViewModel ejecuta nuevamente `loadTasks()` y recupera las tareas sin reiniciar la aplicación.
+## Estados asíncronos, manejo de errores, preferencias y accesibilidad
 
-## Operaciones CRUD y persistencia simulada
+### Estados asíncronos
 
-TaskFlow implementa el ciclo completo de operaciones HTTP contra `https://jsonplaceholder.typicode.com`:
+1. **Carga (`isLoading = true`):** muestra `CircularProgressIndicator` centrado y deshabilita el botón de recarga.
+2. **Éxito:** renderiza `TaskSearchControls` y la lista de tareas con `RefreshIndicator`.
+3. **Vacío remoto (`isEmpty = true`):** muestra *"Todavía no hay tareas para mostrar."* con botón **Actualizar** (diferenciado de *"No hay resultados para estos filtros."* cuando el filtro no arroja coincidencias).
+4. **Error (`errorMessage != null`):** muestra icono `Icons.error_outline`, mensaje traducido desde `TaskFailure` y botón **Reintentar** para recuperarse sin reiniciar la app.
 
-- **Listar (`GET /todos?userId=1`)**: consulta las tareas del usuario de prueba.
-- **Crear (`POST /todos`)**: envía `title`, `completed` (`false`) y `userId` desde el formulario *"Nueva tarea"*. Los campos `description` y `priority` se conservan localmente en el estado de la aplicación porque la API de práctica no los almacena.
-- **Editar (`PATCH /todos/:id`)**: actualiza el título (y estado) de una tarea desde la pantalla de detalle tras confirmar en el diálogo *"Editar título"*.
-- **Eliminar (`DELETE /todos/:id`)**: solicita confirmación mediante un diálogo antes de eliminar la tarea del servidor y del listado local.
+### Manejo de errores y resiliencia (`TaskFailure`)
 
-### Nota sobre JSONPlaceholder (persistencia simulada)
+`RemoteTaskRepository` traduce los errores técnicos en mensajes claros (`lib/core/task_failure.dart`):
 
-JSONPlaceholder es una API REST de práctica que **simula las operaciones de escritura** (`POST`, `PATCH` y `DELETE`). Aunque responde con códigos HTTP exitosos (`201`/`200`) y devuelve la representación esperada —lo que permite actualizar la lista en memoria y confirmar cada operación mediante un `SnackBar`—, **los cambios no se persisten realmente en el servidor**. Al recargar manualmente la lista o reiniciar la aplicación, una nueva petición `GET /todos?userId=1` vuelve a cargar los datos originales.
+- **Tiempo de espera agotado (`connectionTimeout` / `sendTimeout` / `receiveTimeout`):** `"El servidor tardó demasiado."`
+- **Respuesta HTTP de error (4xx / 5xx):** `"La API respondió con HTTP <código>."`
+- **Sin conexión o fallo de red:** `"Revisa tu conexión a internet."`
+- **Formato JSON inesperado (`FormatException`):** `"La API devolvió datos inesperados."`
+- **Control de envíos duplicados (`isSaving`):** deshabilita botones de guardado/edición/eliminación durante peticiones activas y los rehabilita siempre en `finally`. Las operaciones idempotentes (`PATCH` y `DELETE`) ofrecen acción **Reintentar** en el `SnackBar`.
 
-## Manejo de errores y resiliencia
+### Búsqueda, filtros y accesibilidad básica
 
-TaskFlow traduce los errores técnicos en mensajes comprensibles mediante la excepción de dominio `TaskFailure` (`lib/core/task_failure.dart`):
+- `TasksViewModel.visibleTasks` filtra sobre `tasks` sin sobrescribir la lista original.
+- Combina búsqueda por texto sin distinguir mayúsculas y el interruptor **Solo pendientes**, con botón **Limpiar filtros** para restaurar la lista completa.
+- Todos los botones de icono incluyen `tooltip` (`Actualizar tareas`, `Configuración`, `Borrar búsqueda`, `Crear nueva tarea`), los iconos de estado incluyen `semanticLabel` y el estado se comunica con texto e icono sin depender únicamente del color.
 
-- **Tiempo de espera agotado (`connectionTimeout` / `sendTimeout` / `receiveTimeout`)**: `"El servidor tardó demasiado."`
-- **Respuesta HTTP de error (4xx / 5xx)**: `"La API respondió con HTTP <código>."`
-- **Sin conexión o error de red**: `"Revisa tu conexión a internet."`
-- **Formato JSON inesperado (`FormatException`)**: `"La API devolvió datos inesperados."`
-- **Control de envíos duplicados (`isSaving`)**: durante operaciones `POST`, `PATCH` y `DELETE` se deshabilitan los botones de guardado/acción y se rehabilitan siempre en `finally`, evitando peticiones duplicadas o pantallas bloqueadas.
-- **Recuperación**: la pantalla de error incluye icono, mensaje descriptivo y botón **Reintentar** para recuperar el listado sin reiniciar la app; las operaciones idempotentes (`PATCH` y `DELETE`) también ofrecen reintento desde el `SnackBar`.
+## Pruebas
 
-## Pruebas automatizadas
-
-Las pruebas de TaskFlow se ejecutan localmente sin depender de internet gracias a un repositorio en memoria (`test/fake_task_repository.dart`):
-
-- **`test/task_model_test.dart`**: valida `Task.fromJson()`, valores por defecto para campos ausentes, `toJson()` y `copyWith()`.
-- **`test/tasks_view_model_test.dart`**: comprueba estado vacío, carga exitosa, manejo de `TaskFailure` y operaciones CRUD con control de `isSaving`.
-- **`test/task_widgets_test.dart`**: verifica validación del formulario (título vacío y corto) y los estados de la lista (vacío, indicador de carga y pantalla de error con botón **Reintentar**).
-- **`test/widget_test.dart`**: comprueba el montaje inicial de `TaskFlowApp` con `LocalTaskRepository`.
-
-Para ejecutar todas las pruebas:
+Comandos de verificación de calidad (sin requerir conexión a internet):
 
 ```bash
+dart format lib test
+flutter analyze
 flutter test
 ```
 
-## Preferencias locales y persistencia ligera
+### Suites automatizadas (`test/`)
 
-TaskFlow utiliza el paquete `shared_preferences` mediante `SharedPreferencesAsync` (`lib/core/user_preferences.dart`) para recordar el nombre mostrado al usuario entre reinicios de la aplicación:
+- **`test/fake_task_repository.dart`**: implementación fake en memoria de `TaskRepository` que permite simular éxito, vacío, carga pendiente (`Completer`) y errores (`TaskFailure`).
+- **`test/task_model_test.dart`**: valida `Task.fromJson()`, valores por defecto, `toJson()` y `copyWith()`.
+- **`test/tasks_view_model_test.dart`**: valida estado vacío, carga exitosa, captura de `TaskFailure`, ciclo CRUD liberando `isSaving` y lógica de búsqueda/filtros/limpieza.
+- **`test/task_widgets_test.dart`**: valida formulario (título vacío y menor a 3 caracteres), estado vacío, indicador de carga, pantalla de error con **Reintentar** y filtrado/limpieza en `TaskListScreen`.
+- **`test/user_preferences_test.dart`**: valida valor inicial `'Estudiante'` y guardado en `SettingsScreen`.
+- **`test/widget_test.dart`**: comprueba el arranque de `TaskFlowApp` con `LocalTaskRepository`.
 
-- **Clave almacenada**: `user_name` (valor inicial por defecto: `'Estudiante'`).
-- **Pantalla de configuración (`/settings`)**: `lib/core/settings_screen.dart` permite editar y guardar el nombre de forma asíncrona, reflejándolo también en el encabezado de la lista de tareas (`Hola, <nombre>`).
-- **Alcance y seguridad**: este dato es únicamente una **preferencia local no sensible y no representa una sesión autenticada**. JSONPlaceholder no requiere autenticación, por lo que no se almacenan contraseñas ni tokens en `shared_preferences` (en una API real, los tokens de sesión deben guardarse en almacenamiento seguro).
+### Lista de verificación de entrega
 
-## Búsqueda, filtros y accesibilidad
+- [x] La app inicia y consulta la API (`GET /todos?userId=1`).
+- [x] Lista y detalle muestran la tarea correcta (y un `id` inexistente muestra mensaje seguro).
+- [x] Crear, editar y eliminar muestran éxito o error y evitan envíos duplicados.
+- [x] Reintentar recupera una carga fallida y distingue error de red vs HTTP.
+- [x] Filtros, búsqueda, accesibilidad básica y preferencias locales funcionan.
+- [x] `dart format lib test`, `flutter analyze` (0 errores/advertencias) y `flutter test` (15 pruebas aprobadas) terminan correctamente.
 
-TaskFlow calcula la lista visible (`TasksViewModel.visibleTasks`) sin modificar la colección original (`tasks`) obtenida del repositorio:
+## Capturas
 
-- **Búsqueda por título**: filtra sin distinguir mayúsculas ni minúsculas desde `TaskSearchControls` (`lib/features/tasks/presentation/task_search_controls.dart`) conservando el foco mediante `TextEditingController`.
-- **Filtro de estado**: el interruptor **Solo pendientes** se combina con el texto de búsqueda.
-- **Sin coincidencias y recuperación**: cuando los filtros no arrojan resultados se muestra `"No hay resultados para estos filtros."` (diferenciado del estado vacío remoto) y el botón **Limpiar filtros** restablece el texto, el interruptor y la lista completa.
-- **Accesibilidad básica**: todos los botones de icono incluyen `tooltip` (`Actualizar tareas`, `Configuración`, `Borrar búsqueda`, `Crear nueva tarea`), los iconos de estado incluyen `semanticLabel` y el estado se comunica con texto e icono sin depender únicamente del color.
+Flujos principales verificables en la aplicación (evidencia preparada para el paquete de entrega final):
+
+| Flujo | Ruta / Pantalla | Qué se evidencia |
+| --- | --- | --- |
+| Listado y búsqueda | `/` (`TaskListScreen`) | Saludo personalizado, tarjetas con prioridad y estado, filtros activos y recuperación con **Limpiar filtros**. |
+| Detalle y CRUD | `/task/:id` (`TaskDetailScreen`) | Descripción completa, edición de título (`PATCH`) y diálogo de confirmación para eliminar (`DELETE`). |
+| Formulario validado | `/new` (`TaskFormScreen`) | Validación de título, selector de prioridad, fecha límite opcional y creación (`POST`). |
+| Manejo de errores | `/` (`TaskListScreen`) | Mensajes diferenciados de `TaskFailure` (red vs HTTP) con icono y botón **Reintentar**. |
+| Preferencias locales | `/settings` (`SettingsScreen`) | Guardado y persistencia del nombre del estudiante tras reiniciar la app. |

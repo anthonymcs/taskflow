@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/task_failure.dart';
 import '../../../core/user_preferences.dart';
+import '../domain/task.dart';
 import 'task_form_screen.dart';
 import 'task_search_controls.dart';
 import 'tasks_view_model.dart';
@@ -38,6 +39,40 @@ class _TaskListScreenState extends State<TaskListScreen> {
     }
   }
 
+  Future<void> _openSettings() async {
+    await context.push('/settings');
+    if (mounted) {
+      await _loadUserName();
+    }
+  }
+
+  Future<void> _openNewTaskForm() async {
+    final draft = await context.push<TaskDraft>('/new');
+    if (!mounted || draft == null) return;
+    try {
+      await context.read<TasksViewModel>().createTask(
+        draft.title,
+        draft.description,
+        draft.priority,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Tarea creada')));
+      }
+    } on TaskFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo crear la tarea.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<TasksViewModel>();
@@ -55,12 +90,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
           ),
           IconButton(
             tooltip: 'Configuración',
-            onPressed: () async {
-              await context.push('/settings');
-              if (mounted) {
-                await _loadUserName();
-              }
-            },
+            onPressed: _openSettings,
             icon: const Icon(Icons.settings),
           ),
         ],
@@ -86,37 +116,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         tooltip: 'Crear nueva tarea',
-        onPressed: viewModel.isSaving
-            ? null
-            : () async {
-                final draft = await context.push<TaskDraft>('/new');
-                if (!context.mounted || draft == null) return;
-                try {
-                  await context.read<TasksViewModel>().createTask(
-                    draft.title,
-                    draft.description,
-                    draft.priority,
-                  );
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Tarea creada')),
-                    );
-                  }
-                } on TaskFailure catch (failure) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(failure.message)));
-                  }
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('No se pudo crear la tarea.'),
-                      ),
-                    );
-                  }
-                }
-              },
+        onPressed: viewModel.isSaving ? null : _openNewTaskForm,
         icon: viewModel.isSaving
             ? const SizedBox(
                 width: 18,
@@ -210,30 +210,39 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 itemCount: viewModel.visibleTasks.length,
                 itemBuilder: (context, index) {
                   final task = viewModel.visibleTasks[index];
-                  final statusLabel = task.isCompleted
-                      ? 'Completada'
-                      : 'Pendiente';
-                  return Card(
-                    child: ListTile(
-                      leading: Icon(
-                        task.isCompleted
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
-                        semanticLabel: statusLabel,
-                      ),
-                      title: Text(task.title),
-                      subtitle: Text(
-                        'Prioridad: ${task.priority} · $statusLabel',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/task/${task.id}'),
-                    ),
+                  return _TaskCard(
+                    task: task,
+                    onTap: () => context.push('/task/${task.id}'),
                   );
                 },
               ),
             ),
           ),
       ],
+    );
+  }
+}
+
+class _TaskCard extends StatelessWidget {
+  const _TaskCard({required this.task, required this.onTap});
+
+  final Task task;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusLabel = task.isCompleted ? 'Completada' : 'Pendiente';
+    return Card(
+      child: ListTile(
+        leading: Icon(
+          task.isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
+          semanticLabel: statusLabel,
+        ),
+        title: Text(task.title),
+        subtitle: Text('Prioridad: ${task.priority} · $statusLabel'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
     );
   }
 }
